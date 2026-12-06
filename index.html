@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F3864">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Expenses">
+<title>Expense Tracker</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--navy:#1F3864;--bg:#F4F6FB;--card:#fff;--line:#E3E7F0;--txt:#1b2333;--mute:#6b7488;--green:#1a8f55;--red:#d23b3b;--acc:#2f6fed}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{background:var(--navy);color:#fff;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top));font-weight:bold;font-size:18px;position:sticky;top:0;z-index:5}
+main{padding:14px;max-width:560px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+h3{margin:0 0 10px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.5px}
+label{display:block;font-size:12px;color:var(--mute);margin:12px 0 5px}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;background:#fff;color:var(--txt)}
+input.big{font-size:32px;font-weight:bold;text-align:center;padding:14px}
+button{font-family:inherit;font-size:16px;border:0;border-radius:10px;padding:13px;cursor:pointer}
+.primary{background:var(--navy);color:#fff;width:100%;margin-top:16px;font-weight:bold}
+.ghost{background:#EEF1F8;color:var(--navy)}
+.danger{background:#fdeaea;color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:8px 12px;border-radius:20px;background:#EEF1F8;color:var(--navy);font-size:14px;border:1px solid transparent}
+.chip.on{background:var(--navy);color:#fff}
+.seg{display:flex;background:#EEF1F8;border-radius:10px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;background:none;padding:10px;color:var(--navy);border-radius:8px;font-size:15px}
+.seg button.on{background:var(--navy);color:#fff;font-weight:bold}
+.row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);gap:10px}
+.row:last-child{border:0}
+.row.tap{cursor:pointer}
+.row .l{min-width:0;flex:1}.row .t{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .s{font-size:12px;color:var(--mute);margin-top:2px}
+.amt{font-weight:bold;white-space:nowrap;text-align:right}
+.amt small{display:block;font-weight:normal;color:var(--mute);font-size:11px}
+.pos{color:var(--green)}.neg{color:var(--red)}
+.nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.nav button{width:44px;background:#fff;border:1px solid var(--line);color:var(--navy)}
+.nav .m{font-weight:bold;font-size:17px}
+.hero{text-align:center}.hero .n{font-size:28px;font-weight:bold}.hero .s{color:var(--mute);font-size:13px}
+.bar{height:6px;background:#EEF1F8;border-radius:4px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.three .hero .n{font-size:17px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;background:none;border-radius:0;padding:9px 0 7px;font-size:11px;color:var(--mute)}
+nav button b{display:block;font-size:19px}
+nav button.on{color:var(--navy);font-weight:bold}
+.empty{text-align:center;color:var(--mute);padding:16px 0;font-size:14px}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+.note{font-size:12px;color:var(--mute);margin-top:8px;line-height:1.45}
+.badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:8px;background:#EEF1F8;color:var(--navy);margin-left:4px;vertical-align:middle}
+.prev{background:#EEF6FF;border-radius:10px;padding:10px;font-size:13px;margin-top:10px;color:var(--navy)}
+.sub{margin-top:14px;font-size:12px;color:var(--mute);font-weight:bold;text-transform:uppercase}
+</style>
+</head>
+<body>
+<header id="hd">Expense Tracker</header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY = "expense_tracker_v2";
+const MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const inr = n => (n < 0 ? "-" : "") + "₹" + Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2, "0");
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const mkey = d => d.slice(0, 7);
+const uniq = a => [...new Set(a)];
+const r2 = n => Math.round(n * 100) / 100;
+const PAYS = ["UPI", "Cash", "Credit Card", "Debit Card", "Net Banking"];
+
+const defaults = () => {
+  const cur = mkey(todayStr());
+  return {
+    cats: ["Rent","Subscriptions","Food","Groceries","Transport","Shopping","Bills & Recharge","Health","Travel","Other"],
+    people: [], expenses: [], incomes: [], skips: [], payments: [],
+    recurring: [
+      { id: uid(), type: "expense", name: "PG Rent", cat: "Rent", amt: 0, day: 1, start: cur },
+      { id: uid(), type: "expense", name: "Spotify Premium", cat: "Subscriptions", amt: 0, day: 1, start: cur },
+      { id: uid(), type: "income", name: "Salary 1", amt: 0, day: 1, start: cur },
+      { id: uid(), type: "income", name: "Salary 2", amt: 0, day: 1, start: cur }
+    ]
+  };
+};
+let S = null;
+// Data is saved in TWO places on the phone (localStorage + IndexedDB), and the browser is asked for "persistent" storage
+// so it will not auto-delete it. Plus one-tap backup to Drive / WhatsApp / Files.
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("expense_tracker", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function idbSet(v) { try { const d = await idb(); d.transaction("kv", "readwrite").objectStore("kv").put(v, KEY); } catch (e) {} }
+async function idbGet() { try { const d = await idb(); return await new Promise(res => { const q = d.transaction("kv").objectStore("kv").get(KEY); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); } catch (e) { return null; } }
+const save = () => { const s = JSON.stringify(S); try { localStorage.setItem(KEY, s); } catch (e) {} idbSet(s); };
+
+const newForm = () => ({ id: null, amt: "", place: "", note: "", cat: S.cats[0], pay: "UPI", date: todayStr(), split: false, paidBy: "Me", with: [], custom: "", recId: null, recMonth: null, settledWith: [] });
+const newInc = () => ({ id: null, name: "", amt: "", date: todayStr(), note: "", recId: null, recMonth: null });
+let tab = "add", kind = "expense", form = null, inc = null, month = mkey(todayStr()), year = new Date().getFullYear();
+
+function toast(t) { const e = document.getElementById("toast"); e.textContent = t; e.classList.add("show"); setTimeout(() => e.classList.remove("show"), 1700); }
+
+// ---------- core logic ----------
+const shiftMonth = (m, d) => { let [y, mo] = m.split("-").map(Number); mo += d; while (mo < 1) { mo += 12; y--; } while (mo > 12) { mo -= 12; y++; } return `${y}-${pad(mo)}`; };
+const mlabel = m => { const [y, mo] = m.split("-"); return `${MN[mo - 1]} ${y}`; };
+const myCost = e => e.split ? e.myShare : e.amt;
+const parts = e => e.split ? uniq([...(e.paidBy !== "Me" ? [e.paidBy] : []), ...e.with]).filter(p => p !== "Me") : [];
+
+function computeShare(f) {
+  const amt = parseFloat(f.amt) || 0;
+  const p = uniq([...(f.paidBy !== "Me" ? [f.paidBy] : []), ...f.with]).filter(x => x !== "Me");
+  const equal = r2(amt / (p.length + 1));
+  const custom = parseFloat(f.custom);
+  const mine = custom > 0 && custom <= amt ? r2(custom) : equal;
+  return { amt, p, equal, mine };
+}
+
+function genRecurring() {
+  const cur = mkey(todayStr()); let changed = false;
+  S.recurring.forEach(t => {
+    if (!(t.amt > 0)) return;
+    let m = t.start;
+    while (m <= cur) {
+      const list = t.type === "income" ? S.incomes : S.expenses;
+      const k = t.id + "|" + m;
+      if (!S.skips.includes(k) && !list.some(e => e.recId === t.id && e.recMonth === m)) {
+        const [y, mo] = m.split("-").map(Number);
+        const day = Math.min(t.day || 1, new Date(y, mo, 0).getDate());
+        const date = `${m}-${pad(day)}`;
+        if (t.type === "income") list.push({ id: uid(), name: t.name, amt: t.amt, date, note: "", recId: t.id, recMonth: m });
+        else list.push({ id: uid(), date, amt: t.amt, cat: t.cat, place: t.name, note: "", pay: "UPI", split: false, paidBy: "Me", with: [], myShare: t.amt, settledWith: [], recId: t.id, recMonth: m });
+        changed = true;
+      }
+      m = shiftMonth(m, 1);
+    }
+  });
+  if (changed) save();
+}
+
+function monthData(m) {
+  const exp = S.expenses.filter(e => mkey(e.date) === m);
+  const incs = S.incomes.filter(e => mkey(e.date) === m);
+  const by = {}; S.cats.forEach(c => by[c] = 0);
+  exp.forEach(e => by[e.cat] = (by[e.cat] || 0) + myCost(e));
+  const skipped = (S.payments || []).filter(p => p.dir === "waive" && mkey(p.date) === m).reduce((a, p) => a + p.amt, 0);
+  if (skipped > 0) by["Skipped dues"] = (by["Skipped dues"] || 0) + skipped;
+  const spent = exp.reduce((a, e) => a + myCost(e), 0) + skipped;
+  const income = incs.reduce((a, e) => a + e.amt, 0);
+  return { exp, incs, by, spent, income, skipped, saved: income - spent };
+}
+
+function balances() {
+  const net = {}; S.people.forEach(p => net[p] = { net: 0, items: [], pays: [] });
+  const get = p => (net[p] = net[p] || { net: 0, items: [], pays: [] });
+  S.expenses.forEach(e => {
+    if (!e.split) return;
+    const ps = parts(e); if (!ps.length) return;
+    const other = (e.amt - e.myShare) / ps.length;
+    if (e.paidBy === "Me") {
+      ps.forEach(p => { if (!(e.settledWith || []).includes(p)) { get(p).net += other; get(p).items.push({ e, v: other }); } });
+    } else if (!(e.settledWith || []).includes(e.paidBy)) {
+      get(e.paidBy).net -= e.myShare; get(e.paidBy).items.push({ e, v: -e.myShare });
+    }
+  });
+  // payments: dir "in" = friend paid me, "out" = I paid friend
+  (S.payments || []).forEach(p => { const x = get(p.person); x.net += p.dir === "out" ? p.amt : -p.amt; x.pays.push(p); });
+  Object.values(net).forEach(x => x.net = r2(x.net));
+  return net;
+}
+
+// ---------- views ----------
+function chips(list, sel, attr, multi) {
+  return `<div class="chips">${list.map(c => `<button class="chip ${(multi ? sel.includes(c) : sel === c) ? "on" : ""}" data-${attr}="${esc(c)}">${esc(c)}</button>`).join("")}</div>`;
+}
+
+function bkWarn() {
+  const last = S.lastBackup; if (!S.expenses.length && !S.incomes.length) return "";
+  const days = last ? (Date.now() - new Date(last).getTime()) / 864e5 : 999;
+  return days > 30 ? `<div class="card" style="background:#fff7e0;border-color:#f0d58a;font-size:13px">⚠️ ${last ? "Last backup was " + Math.floor(days) + " days ago." : "You have not taken a backup yet."} Go to Settings → Save backup.</div>` : "";
+}
+function viewAdd() {
+  const seg = `<div class="seg"><button data-kind="expense" class="${kind === "expense" ? "on" : ""}">Expense</button><button data-kind="income" class="${kind === "income" ? "on" : ""}">Credit / Salary</button></div>`;
+  if (kind === "income") {
+    const names = uniq([...S.recurring.filter(r => r.type === "income").map(r => r.name), ...S.incomes.map(i => i.name)]);
+    return bkWarn() + seg + `<div class="card"><h3>${inc.id ? "Edit credit" : "Add credit / salary"}</h3>
+      <input id="iamt" class="big" type="number" inputmode="decimal" placeholder="₹ 0" value="${esc(inc.amt)}">
+      <label>Source (e.g. Salary 1, Salary 2, Bonus, Refund)</label>
+      <input id="iname" list="inames" value="${esc(inc.name)}" placeholder="Salary 1"><datalist id="inames">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+      <label>Date credited</label><input id="idate" type="date" value="${inc.date}">
+      <label>Note (optional)</label><input id="inote" value="${esc(inc.note)}">
+      <button class="primary" id="saveInc">${inc.id ? "Save changes" : "Save income"}</button>
+      ${inc.id ? `<button class="danger" style="width:100%;margin-top:10px" id="delInc">Delete</button><button class="ghost" style="width:100%;margin-top:10px" id="cancel">Cancel</button>` : ""}
+    </div>${recentList()}`;
+  }
+  const places = uniq(S.expenses.map(e => e.place).filter(Boolean));
+  let splitUI = "";
+  if (form.split) {
+    const others = S.people.filter(p => p !== form.paidBy);
+    splitUI = `<div class="sub">Paid by</div>${chips(["Me", ...S.people], form.paidBy, "paidby")}
+      <div class="sub">Split with</div>
+      ${others.length ? chips(others, form.with, "with", true) : `<div class="note">No people yet. Add one below.</div>`}
+      <div class="two" style="margin-top:10px"><input id="np" placeholder="Add person"><button class="ghost" id="addPerson">+ Add</button></div>
+      <label>Your share (₹) — leave blank for equal split</label><input id="custom" type="number" inputmode="decimal" value="${esc(form.custom)}" placeholder="Equal split">
+      <div class="prev" id="prev"></div>`;
+  }
+  return bkWarn() + seg + `<div class="card"><h3>${form.id ? "Edit expense" : "New expense"}</h3>
+    <input id="amt" class="big" type="number" inputmode="decimal" placeholder="₹ 0" value="${esc(form.amt)}">
+    <label>Where did you spend? (shop / app / person)</label>
+    <input id="place" list="places" value="${esc(form.place)}" placeholder="e.g. Zomato, DMart, Uber"><datalist id="places">${places.map(p => `<option value="${esc(p)}">`).join("")}</datalist>
+    <label>Category</label>${chips(S.cats, form.cat, "cat")}
+    <div class="two" style="margin-top:10px"><input id="ncf" placeholder="New category (e.g. NGO, Gifts)"><button class="ghost" id="addCatF">+ Add category</button></div>
+    <label>Paid via</label>${chips(PAYS, form.pay, "pay")}
+    <label>Date</label><input id="date" type="date" value="${form.date}">
+    <label>Note (optional)</label><input id="note" value="${esc(form.note)}" placeholder="e.g. team dinner">
+    <label>Split with others?</label>
+    <div class="chips"><button class="chip ${!form.split ? "on" : ""}" data-split="0">No, just me</button><button class="chip ${form.split ? "on" : ""}" data-split="1">Yes, split</button></div>
+    ${splitUI}
+    <button class="primary" id="saveBtn">${form.id ? "Save changes" : "Save expense"}</button>
+    ${form.id ? `<button class="danger" style="width:100%;margin-top:10px" id="delExp">Delete</button><button class="ghost" style="width:100%;margin-top:10px" id="cancel">Cancel</button>` : ""}
+  </div>${recentList()}`;
+}
+
+function entryRow(x) {
+  if (x.t === "inc") {
+    const i = x.e;
+    return `<div class="row tap" data-editinc="${i.id}"><div class="l"><div class="t">${esc(i.name || "Credit")}${i.recId ? `<span class="badge">Recurring</span>` : ""}</div><div class="s">${i.date}${i.note ? " · " + esc(i.note) : ""}</div></div><div class="amt pos">+${inr(i.amt)}</div></div>`;
+  }
+  const e = x.e;
+  const sp = e.split ? ` · Split with ${esc(parts(e).join(", "))}${e.paidBy !== "Me" ? ` (paid by ${esc(e.paidBy)})` : ""}` : "";
+  return `<div class="row tap" data-editexp="${e.id}"><div class="l"><div class="t">${esc(e.place || e.note || e.cat)}${e.recId ? `<span class="badge">Recurring</span>` : ""}${e.split ? `<span class="badge">Split</span>` : ""}</div><div class="s">${e.date} · ${esc(e.cat)} · ${esc(e.pay)}${sp}</div></div><div class="amt">${inr(myCost(e))}${e.split ? `<small>of ${inr(e.amt)}</small>` : ""}</div></div>`;
+}
+function recentList() {
+  const all = [...S.expenses.map(e => ({ t: "exp", e })), ...S.incomes.map(e => ({ t: "inc", e }))]
+    .sort((a, b) => b.e.date.localeCompare(a.e.date) || b.e.id.localeCompare(a.e.id)).slice(0, 8);
+  return `<div class="card"><h3>Recent (tap to edit)</h3>${all.length ? all.map(entryRow).join("") : `<div class="empty">No entries yet</div>`}</div>`;
+}
+
+function viewMonth() {
+  const d = monthData(month);
+  const max = Math.max(1, ...Object.values(d.by));
+  const cats = Object.entries(d.by).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const all = [...d.incs.map(e => ({ t: "inc", e })), ...d.exp.map(e => ({ t: "exp", e }))].sort((a, b) => b.e.date.localeCompare(a.e.date));
+  const rate = d.income > 0 ? Math.round(d.saved / d.income * 100) + "%" : "-";
+  const rec = d.exp.filter(e => e.recId).reduce((a, e) => a + e.amt, 0);
+  return `
+  <div class="nav"><button data-m="-1">‹</button><div class="m">${mlabel(month)}</div><button data-m="1">›</button></div>
+  <div class="card three">
+    <div class="hero"><div class="s">Credits</div><div class="n pos">${inr(d.income)}</div></div>
+    <div class="hero"><div class="s">Spent</div><div class="n">${inr(d.spent)}</div></div>
+    <div class="hero"><div class="s">Saved</div><div class="n ${d.saved >= 0 ? "pos" : "neg"}">${inr(d.saved)}</div></div>
+  </div>
+  <div class="card"><div class="two">
+    <div class="hero"><div class="s">Savings rate</div><div class="n" style="font-size:20px">${rate}</div></div>
+    <div class="hero"><div class="s">Recurring spend</div><div class="n" style="font-size:20px">${inr(rec)}</div></div>
+  </div>
+  <div class="hero" style="margin-top:12px"><div class="s">Skipped dues (let go)</div><div class="n" style="font-size:20px">${inr(d.skipped)}</div></div></div>
+  <div class="card"><h3>Spent by category</h3>
+    <div class="note" style="margin:-4px 0 10px">Only your own share is counted. Money you paid for friends is not included, and getting it back is not counted as credit.</div>
+    ${cats.length ? cats.map(([c, v]) => `<div style="margin-bottom:10px"><div class="row" style="border:0;padding:0"><div>${esc(c)}</div><div class="amt">${inr(v)}</div></div><div class="bar"><i style="width:${v / max * 100}%"></i></div></div>`).join("") : `<div class="empty">No spending this month</div>`}
+  </div>
+  <div class="card"><h3>All entries (tap to edit)</h3>${all.length ? all.map(entryRow).join("") : `<div class="empty">Nothing here</div>`}</div>`;
+}
+
+function viewYear() {
+  const months = MN.map((_, i) => `${year}-${pad(i + 1)}`);
+  const data = months.map(monthData);
+  const spent = data.reduce((a, d) => a + d.spent, 0), income = data.reduce((a, d) => a + d.income, 0);
+  const byCat = {}; data.forEach(d => Object.entries(d.by).forEach(([c, v]) => byCat[c] = (byCat[c] || 0) + v));
+  const cats = Object.entries(byCat).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const active = data.filter(d => d.spent > 0 || d.income > 0).length || 1;
+  const byPlace = {}; S.expenses.filter(e => e.date.startsWith(year + "-")).forEach(e => { const p = e.place || e.cat; byPlace[p] = (byPlace[p] || 0) + myCost(e); });
+  const places = Object.entries(byPlace).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return `
+  <div class="nav"><button data-y="-1">‹</button><div class="m">${year}</div><button data-y="1">›</button></div>
+  <div class="card three">
+    <div class="hero"><div class="s">Credits</div><div class="n pos">${inr(income)}</div></div>
+    <div class="hero"><div class="s">Spent</div><div class="n">${inr(spent)}</div></div>
+    <div class="hero"><div class="s">Saved</div><div class="n ${income - spent >= 0 ? "pos" : "neg"}">${inr(income - spent)}</div></div>
+  </div>
+  <div class="card"><div class="two">
+    <div class="hero"><div class="s">Avg spend / month</div><div class="n" style="font-size:20px">${inr(spent / active)}</div></div>
+    <div class="hero"><div class="s">Savings rate</div><div class="n" style="font-size:20px">${income > 0 ? Math.round((income - spent) / income * 100) + "%" : "-"}</div></div>
+  </div>
+  <div class="hero" style="margin-top:12px"><div class="s">Skipped dues this year</div><div class="n" style="font-size:20px">${inr(data.reduce((a, d) => a + d.skipped, 0))}</div></div></div>
+  <div class="card"><h3>Month by month</h3>
+    <div class="row" style="font-size:11px;color:var(--mute)"><div style="width:36px"></div><div style="flex:1;text-align:right">Credit</div><div style="flex:1;text-align:right">Spent</div><div style="flex:1;text-align:right">Saved</div></div>
+    ${data.map((d, i) => `<div class="row"><div style="width:36px;font-weight:bold">${MN[i]}</div><div style="flex:1;text-align:right;font-size:13px">${d.income ? inr(d.income) : "-"}</div><div style="flex:1;text-align:right;font-size:13px">${d.spent ? inr(d.spent) : "-"}</div><div class="${d.saved >= 0 ? "pos" : "neg"}" style="flex:1;text-align:right;font-size:13px;font-weight:bold">${d.income || d.spent ? inr(d.saved) : "-"}</div></div>`).join("")}
+  </div>
+  <div class="card"><h3>Spent by category (year)</h3>
+    ${cats.length ? cats.map(([c, v]) => `<div class="row"><div>${esc(c)}</div><div class="amt">${inr(v)}</div></div>`).join("") : `<div class="empty">No data yet</div>`}
+  </div>
+  <div class="card"><h3>Top places</h3>
+    ${places.length ? places.map(([c, v]) => `<div class="row"><div>${esc(c)}</div><div class="amt">${inr(v)}</div></div>`).join("") : `<div class="empty">No data yet</div>`}
+  </div>`;
+}
+
+function viewSplit() {
+  const b = balances();
+  const names = Object.keys(b);
+  const youGet = names.reduce((a, n) => a + Math.max(0, b[n].net), 0), youOwe = names.reduce((a, n) => a + Math.max(0, -b[n].net), 0);
+  return `
+  <div class="card"><div class="two">
+    <div class="hero"><div class="s">You will get</div><div class="n pos">${inr(youGet)}</div></div>
+    <div class="hero"><div class="s">You owe</div><div class="n neg">${inr(youOwe)}</div></div>
+  </div></div>
+  ${names.length ? names.map(n => { const x = b[n]; const net = x.net; const pays = [...x.pays].sort((a, c) => c.date.localeCompare(a.date));
+    return `<div class="card">
+    <div class="row" style="border:0;padding:0"><div style="font-size:17px;font-weight:bold">${esc(n)}</div>
+    <div class="amt ${net > 0 ? "pos" : net < 0 ? "neg" : ""}">${net > 0 ? "owes you " + inr(net) : net < 0 ? "you owe " + inr(-net) : "All settled"}</div></div>
+    ${x.items.length ? `<div class="sub">Splits</div>` + x.items.map(it => `<div class="row"><div class="l"><div class="t">${esc(it.e.place || it.e.note || it.e.cat)}</div><div class="s">${it.e.date} · total ${inr(it.e.amt)}</div></div><div class="amt ${it.v > 0 ? "pos" : "neg"}">${inr(it.v)}</div></div>`).join("") : ""}
+    ${pays.length ? `<div class="sub">Payments</div>` + pays.map(p => `<div class="row"><div class="l"><div class="t">${p.dir === "in" ? "Received from " + esc(n) : p.dir === "waive" ? "Let go (skipped)" : "Paid to " + esc(n)}</div><div class="s">${p.date}${p.note ? " · " + esc(p.note) : ""}</div></div><div class="amt ${p.dir === "out" ? "neg" : p.dir === "waive" ? "" : "pos"}">${p.dir === "out" ? "-" : p.dir === "waive" ? "" : "+"}${inr(p.amt)}</div><button class="danger" data-delpay="${p.id}" style="padding:6px 10px">✕</button></div>`).join("") : ""}
+    ${net !== 0 ? `<div class="sub">${net > 0 ? "Record money received" : "Record money you paid"}</div>
+      <div class="two" style="margin-top:8px"><input data-payamt="${esc(n)}" type="number" inputmode="decimal" placeholder="₹ amount" value=""><input data-paydate="${esc(n)}" type="date" value="${todayStr()}"></div>
+      <div class="two" style="margin-top:8px"><button class="primary" style="margin-top:0" data-pay="${esc(n)}" data-dir="${net > 0 ? "in" : "out"}">${net > 0 ? "Received" : "Paid"}</button><button class="ghost" data-payfull="${esc(n)}" data-dir="${net > 0 ? "in" : "out"}">Full ${inr(Math.abs(net))}</button></div>
+      ${net > 0 ? `<div class="two" style="margin-top:8px"><button class="ghost" data-waive="${esc(n)}">Let go (enter amount above)</button><button class="ghost" data-waivefull="${esc(n)}">Let go full ${inr(net)}</button></div>` : ""}` : ""}
+  </div>`; }).join("") : `<div class="card"><div class="empty">No people added yet. Add people when you split an expense, and balances will show here.</div></div>`}
+  <div class="note" style="padding:0 4px"><b>Let go</b> = you decide not to take the money back (e.g. a friend owes you ₹10 and you skip it). The due is cleared and the amount is counted as your spending under "Skipped dues" in Month and Year. Other payments here only settle dues between you and your friend. They do not change your spending or credits in Month and Year.</div>`;
+}
+
+function viewSettings() {
+  const row = r => `<div class="row"><div class="l"><div class="t">${esc(r.name)}</div><div class="s">${r.type === "expense" ? esc(r.cat) + " · " : ""}day ${r.day || 1} · from ${mlabel(r.start)}</div></div>
+    <input data-ramt="${r.id}" type="number" inputmode="decimal" value="${r.amt || ""}" placeholder="₹ amount" style="width:104px;padding:8px">
+    <button class="danger" data-rdel="${r.id}" style="padding:6px 10px">✕</button></div>`;
+  const re = S.recurring.filter(r => r.type === "expense"), ri = S.recurring.filter(r => r.type === "income");
+  return `
+  <div class="card"><h3>Recurring expenses</h3>${re.length ? re.map(row).join("") : `<div class="empty">None</div>`}
+    <h3 style="margin-top:16px">Recurring credits (salaries)</h3>${ri.length ? ri.map(row).join("") : `<div class="empty">None</div>`}
+    <div class="note">Enter the amount once. A real entry is then created automatically for every month (and shows in Month and Year). You can edit any month's entry later if the amount differs. Amount stays blank = no entry is created.</div>
+    <div class="sub">Add new recurring</div>
+    <div class="seg" style="margin-top:8px"><button data-rtype="expense" class="${rtype === "expense" ? "on" : ""}">Expense</button><button data-rtype="income" class="${rtype === "income" ? "on" : ""}">Credit / Salary</button></div>
+    <input id="rn" placeholder="${rtype === "expense" ? "Name (e.g. Gym, Wifi)" : "Name (e.g. Freelance, Rent received)"}">
+    <div class="two" style="margin-top:10px">${rtype === "expense" ? `<select id="rc">${S.cats.map(c => `<option>${esc(c)}</option>`).join("")}</select>` : `<div></div>`}<input id="ra" type="number" inputmode="decimal" placeholder="₹ amount"></div>
+    <div class="two"><div><label>Day of month</label><input id="rd" type="number" min="1" max="31" value="1"></div><div><label>Starting from</label><input id="rs" type="month" value="${mkey(todayStr())}"></div></div>
+    <button class="primary" id="addRec">Add recurring</button>
+  </div>
+  <div class="card"><h3>Categories</h3>
+    <div class="chips">${S.cats.map(c => `<button class="chip" data-catdel="${esc(c)}">${esc(c)} ✕</button>`).join("")}</div>
+    <div class="two" style="margin-top:10px"><input id="nc" placeholder="New category"><button class="ghost" id="addCat">Add</button></div>
+  </div>
+  <div class="card"><h3>Backup</h3>
+    <button class="primary" id="shareBk" style="margin-top:0">Save backup to Drive / WhatsApp / Files</button>
+    <div class="note" id="lastBk"></div>
+    <div class="two" style="margin-top:10px"><button class="ghost" id="exJson">Backup (JSON)</button><button class="ghost" id="exCsv">Export (CSV)</button></div>
+    <button class="ghost" id="imp" style="width:100%;margin-top:10px">Restore from backup</button>
+    <input type="file" id="impFile" accept=".json" style="display:none">
+    <div class="note">Your data is stored on this phone in two places and the app asks the browser to keep it permanently. Still, if you clear browser data or change phones it is lost, so take a backup after month-end and send it to yourself on Drive/WhatsApp. To move to a new phone, use "Restore from backup".</div>
+  </div>`;
+}
+let rtype = "expense";
+
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+
+// ---------- render + events ----------
+const TABS = [["add", "➕", "Add"], ["month", "📅", "Month"], ["year", "📊", "Year"], ["split", "🤝", "Split"], ["set", "⚙️", "Settings"]];
+function render() {
+  document.getElementById("nav").innerHTML = TABS.map(([k, i, l]) => `<button class="${tab === k ? "on" : ""}" data-tab="${k}"><b>${i}</b>${l}</button>`).join("");
+  document.getElementById("hd").textContent = { add: "Add entry", month: "Monthly", year: "Yearly", split: "Split balances", set: "Settings" }[tab];
+  document.getElementById("app").innerHTML = { add: viewAdd, month: viewMonth, year: viewYear, split: viewSplit, set: viewSettings }[tab]();
+  bind();
+}
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+
+function updPrev() {
+  const el = $("#prev"); if (!el) return;
+  const c = computeShare(form);
+  if (!c.amt) { el.textContent = "Enter the amount to see the split."; return; }
+  if (!c.p.length) { el.textContent = "Select at least one person."; return; }
+  el.textContent = `Split between you + ${c.p.join(", ")}. Your share: ${inr(c.mine)}. ` + (form.paidBy === "Me" ? `Others owe you ${inr(c.amt - c.mine)} in total.` : `You owe ${form.paidBy} ${inr(c.mine)}.`);
+}
+function afterSave(msg) { toast(msg); form = newForm(); inc = newInc(); render(); }
+
+function bind() {
+  $$("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
+  $$("[data-m]").forEach(b => b.onclick = () => { month = shiftMonth(month, +b.dataset.m); render(); });
+  $$("[data-y]").forEach(b => b.onclick = () => { year += +b.dataset.y; render(); });
+  $$("[data-kind]").forEach(b => b.onclick = () => { kind = b.dataset.kind; render(); });
+  $$("[data-editexp]").forEach(r => r.onclick = () => {
+    const e = S.expenses.find(x => x.id === r.dataset.editexp);
+    form = { ...newForm(), ...e, amt: String(e.amt), custom: e.split && Math.abs(e.myShare - e.amt / (parts(e).length + 1)) > 0.01 ? String(e.myShare) : "", with: e.paidBy === "Me" ? [...e.with] : e.with.filter(w => w !== e.paidBy) };
+    kind = "expense"; tab = "add"; render(); window.scrollTo(0, 0);
+  });
+  $$("[data-editinc]").forEach(r => r.onclick = () => {
+    const i = S.incomes.find(x => x.id === r.dataset.editinc);
+    inc = { ...newInc(), ...i, amt: String(i.amt) }; kind = "income"; tab = "add"; render(); window.scrollTo(0, 0);
+  });
+  const cancel = $("#cancel"); if (cancel) cancel.onclick = () => { form = newForm(); inc = newInc(); render(); };
+
+  // expense form
+  if ($("#amt")) {
+    $("#amt").oninput = e => { form.amt = e.target.value; updPrev(); };
+    $("#place").oninput = e => form.place = e.target.value;
+    $("#note").oninput = e => form.note = e.target.value;
+    $("#date").onchange = e => form.date = e.target.value;
+    $$("[data-cat]").forEach(b => b.onclick = () => { form.cat = b.dataset.cat; render(); });
+    $("#addCatF").onclick = () => {
+      const v = $("#ncf").value.trim(); if (!v) return toast("Type a category name");
+      const ex = S.cats.find(c => c.toLowerCase() === v.toLowerCase());
+      if (!ex) S.cats.push(v);
+      form.cat = ex || v; save(); toast(ex ? "Already exists, selected" : "Category added ✓"); render();
+    };
+    $$("[data-pay]").forEach(b => b.onclick = () => { form.pay = b.dataset.pay; render(); });
+    $$("[data-split]").forEach(b => b.onclick = () => { form.split = b.dataset.split === "1"; render(); });
+    $$("[data-paidby]").forEach(b => b.onclick = () => { form.paidBy = b.dataset.paidby; form.with = form.with.filter(w => w !== form.paidBy); render(); });
+    $$("[data-with]").forEach(b => b.onclick = () => { const n = b.dataset.with; form.with = form.with.includes(n) ? form.with.filter(x => x !== n) : [...form.with, n]; render(); });
+    const cu = $("#custom"); if (cu) cu.oninput = e => { form.custom = e.target.value; updPrev(); };
+    const ap = $("#addPerson"); if (ap) ap.onclick = () => {
+      const v = $("#np").value.trim(); if (!v || v.toLowerCase() === "me") return;
+      if (!S.people.includes(v)) S.people.push(v);
+      if (!form.with.includes(v) && form.paidBy !== v) form.with.push(v);
+      save(); render();
+    };
+    updPrev();
+    $("#saveBtn").onclick = () => {
+      const c = computeShare(form);
+      if (!(c.amt > 0)) return toast("Enter an amount");
+      if (form.split && !c.p.length) return toast("Select who to split with");
+      const old = form.id ? S.expenses.find(x => x.id === form.id) : null;
+      const e = { id: form.id || uid(), date: form.date || todayStr(), amt: c.amt, cat: form.cat, place: form.place.trim(), note: form.note.trim(), pay: form.pay,
+        split: form.split, paidBy: form.split ? form.paidBy : "Me", with: form.split ? form.with : [], myShare: form.split ? c.mine : c.amt,
+        settledWith: old ? old.settledWith : [], recId: form.recId, recMonth: form.recMonth, edited: !!old };
+      if (old) Object.assign(old, e); else S.expenses.push(e);
+      save(); afterSave(old ? "Updated ✓" : "Saved ✓");
+    };
+    const de = $("#delExp"); if (de) de.onclick = () => {
+      if (!confirm("Delete this expense?")) return;
+      const e = S.expenses.find(x => x.id === form.id); if (e && e.recId) S.skips.push(e.recId + "|" + e.recMonth);
+      S.expenses = S.expenses.filter(x => x.id !== form.id); save(); afterSave("Deleted");
+    };
+  }
+  // income form
+  if ($("#iamt")) {
+    $("#iamt").oninput = e => inc.amt = e.target.value;
+    $("#iname").oninput = e => inc.name = e.target.value;
+    $("#idate").onchange = e => inc.date = e.target.value;
+    $("#inote").oninput = e => inc.note = e.target.value;
+    $("#saveInc").onclick = () => {
+      const a = parseFloat(inc.amt); if (!(a > 0)) return toast("Enter an amount");
+      if (!inc.name.trim()) return toast("Enter the source, e.g. Salary 1");
+      const old = inc.id ? S.incomes.find(x => x.id === inc.id) : null;
+      const e = { id: inc.id || uid(), name: inc.name.trim(), amt: a, date: inc.date || todayStr(), note: inc.note.trim(), recId: inc.recId, recMonth: inc.recMonth };
+      if (old) Object.assign(old, e); else S.incomes.push(e);
+      save(); afterSave(old ? "Updated ✓" : "Credit saved ✓");
+    };
+    const di = $("#delInc"); if (di) di.onclick = () => {
+      if (!confirm("Delete this credit?")) return;
+      const e = S.incomes.find(x => x.id === inc.id); if (e && e.recId) S.skips.push(e.recId + "|" + e.recMonth);
+      S.incomes = S.incomes.filter(x => x.id !== inc.id); save(); afterSave("Deleted");
+    };
+  }
+  // split tab
+  const addPay = (person, dir, amt, date) => {
+    if (!(amt > 0)) return toast("Enter an amount");
+    const bal = balances()[person].net;
+    if (amt > Math.abs(bal) + 0.005 && !confirm(`That is more than the pending ${inr(Math.abs(bal))}. Record anyway?`)) return;
+    S.payments.push({ id: uid(), person, dir, amt: r2(amt), date: date || todayStr(), note: "" });
+    save(); toast("Recorded ✓"); render();
+  };
+  $$("[data-pay]").forEach(b => b.onclick = () => {
+    const p = b.dataset.pay;
+    addPay(p, b.dataset.dir, parseFloat($(`[data-payamt="${CSS.escape(p)}"]`).value), $(`[data-paydate="${CSS.escape(p)}"]`).value);
+  });
+  $$("[data-payfull]").forEach(b => b.onclick = () => {
+    const p = b.dataset.payfull; addPay(p, b.dataset.dir, Math.abs(balances()[p].net), $(`[data-paydate="${CSS.escape(p)}"]`).value);
+  });
+  const waive = (p, amt, date) => {
+    if (!(amt > 0)) return toast("Enter an amount");
+    const bal = balances()[p].net;
+    if (amt > bal + 0.005) return toast(`Only ${inr(bal)} is pending`);
+    if (!confirm(`Let go of ${inr(amt)} from ${p}? It will count as your spending.`)) return;
+    S.payments.push({ id: uid(), person: p, dir: "waive", amt: r2(amt), date: date || todayStr(), note: "" });
+    save(); toast("Skipped ✓"); render();
+  };
+  $$("[data-waive]").forEach(b => b.onclick = () => { const p = b.dataset.waive; waive(p, parseFloat($(`[data-payamt="${CSS.escape(p)}"]`).value), $(`[data-paydate="${CSS.escape(p)}"]`).value); });
+  $$("[data-waivefull]").forEach(b => b.onclick = () => { const p = b.dataset.waivefull; waive(p, balances()[p].net, $(`[data-paydate="${CSS.escape(p)}"]`).value); });
+  $$("[data-delpay]").forEach(b => b.onclick = () => { if (confirm("Delete this payment record?")) { S.payments = S.payments.filter(p => p.id !== b.dataset.delpay); save(); render(); } });
+  // settings
+  $$("[data-rtype]").forEach(b => b.onclick = () => { rtype = b.dataset.rtype; render(); });
+  $$("[data-ramt]").forEach(i => i.onchange = () => {
+    const t = S.recurring.find(x => x.id === i.dataset.ramt); t.amt = parseFloat(i.value) || 0;
+    const cur = mkey(todayStr());
+    (t.type === "income" ? S.incomes : S.expenses).forEach(e => { if (e.recId === t.id && e.recMonth === cur && !e.edited) { e.amt = t.amt; if (t.type === "expense") e.myShare = t.amt; } });
+    genRecurring(); save(); toast("Updated ✓"); render();
+  });
+  $$("[data-rdel]").forEach(b => b.onclick = () => { if (confirm("Stop this recurring item? Past entries stay.")) { S.recurring = S.recurring.filter(r => r.id !== b.dataset.rdel); save(); render(); } });
+  const ar = $("#addRec");
+  if (ar) ar.onclick = () => {
+    const name = $("#rn").value.trim(); if (!name) return toast("Enter a name");
+    S.recurring.push({ id: uid(), type: rtype, name, cat: rtype === "expense" ? $("#rc").value : undefined, amt: parseFloat($("#ra").value) || 0, day: Math.min(31, Math.max(1, parseInt($("#rd").value) || 1)), start: $("#rs").value || mkey(todayStr()) });
+    genRecurring(); save(); toast("Added ✓"); render();
+  };
+  $$("[data-catdel]").forEach(b => b.onclick = () => {
+    if (S.cats.length <= 1) return;
+    if (confirm(`Remove "${b.dataset.catdel}"? Old entries are kept.`)) { S.cats = S.cats.filter(c => c !== b.dataset.catdel); form.cat = S.cats[0]; save(); render(); }
+  });
+  const ac = $("#addCat"); if (ac) ac.onclick = () => { const v = $("#nc").value.trim(); if (v && !S.cats.includes(v)) { S.cats.push(v); save(); render(); } };
+  const ej = $("#exJson");
+  if (ej) {
+    const lb = $("#lastBk"); lb.textContent = S.lastBackup ? "Last backup: " + S.lastBackup : "No backup taken yet. Take one now.";
+    const doBackup = async () => {
+      const name = `expense-backup-${todayStr()}.json`, text = JSON.stringify(S);
+      try {
+        const file = new File([text], name, { type: "application/json" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: "Expense backup" });
+        else download(name, text, "application/json");
+      } catch (e) { if (e.name === "AbortError") return; download(name, text, "application/json"); }
+      S.lastBackup = todayStr(); save(); render();
+    };
+    $("#shareBk").onclick = doBackup;
+    ej.onclick = doBackup;
+    $("#exCsv").onclick = () => {
+      const q = s => `"${String(s ?? "").replace(/"/g, '""')}"`;
+      const lines = ["Type,Date,Amount,My share,Category,Where / Source,Paid via,Note,Split,Paid by,Split with,Recurring",
+        ...S.expenses.map(e => ["Expense", e.date, e.amt, myCost(e), q(e.cat), q(e.place), q(e.pay), q(e.note), e.split ? "Yes" : "No", q(e.paidBy), q(parts(e).join("; ")), e.recId ? "Yes" : "No"].join(",")),
+        ...S.incomes.map(i => ["Credit", i.date, i.amt, i.amt, "", q(i.name), "", q(i.note), "No", "", "", i.recId ? "Yes" : "No"].join(","))
+      ].sort((a, b) => a.startsWith("Type") ? -1 : b.startsWith("Type") ? 1 : a.split(",")[1].localeCompare(b.split(",")[1]));
+      download(`expenses-${todayStr()}.csv`, lines.join("\n"), "text/csv");
+    };
+    $("#imp").onclick = () => $("#impFile").click();
+    $("#impFile").onchange = ev => {
+      const f = ev.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try { const d = JSON.parse(r.result); if (!d.expenses || !d.cats || !d.incomes) throw 0;
+          if (confirm("This replaces current data. Continue?")) { S = d; save(); render(); toast("Restored ✓"); }
+        } catch (e) { toast("Invalid backup file"); }
+      };
+      r.readAsText(f);
+    };
+  }
+}
+
+async function boot() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) {}
+  const fromIdb = await idbGet();
+  // pick whichever copy has more data (guards against one store being wiped)
+  const size = x => { try { const o = JSON.parse(x); return o.expenses.length + o.incomes.length + 1; } catch (e) { return 0; } };
+  if (fromIdb && size(fromIdb) > size(raw)) raw = fromIdb;
+  try { S = raw ? JSON.parse(raw) : defaults(); } catch (e) { S = defaults(); }
+  form = newForm(); inc = newInc();
+  if (!S.payments) S.payments = [];
+  genRecurring(); save();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  render();
+}
+boot();
+</script>
+</body>
+</html>
