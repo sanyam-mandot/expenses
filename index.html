@@ -123,7 +123,7 @@ function computeShare(f) {
   const p = uniq([...(f.paidBy !== "Me" ? [f.paidBy] : []), ...f.with]).filter(x => x !== "Me");
   const equal = r2(amt / (p.length + 1));
   const custom = parseFloat(f.custom);
-  const mine = custom > 0 && custom <= amt ? r2(custom) : equal;
+  const mine = f.custom !== "" && !isNaN(custom) && custom >= 0 && custom <= amt ? r2(custom) : equal;
   return { amt, p, equal, mine };
 }
 
@@ -212,7 +212,7 @@ function viewAdd() {
       <div class="sub">Split with</div>
       ${others.length ? chips(others, form.with, "with", true) : `<div class="note">No people yet. Add one below.</div>`}
       <div class="two" style="margin-top:10px"><input id="np" placeholder="Add person"><button class="ghost" id="addPerson">+ Add</button></div>
-      <label>Your share (₹) — leave blank for equal split</label><input id="custom" type="number" inputmode="decimal" value="${esc(form.custom)}" placeholder="Equal split">
+      <label>Your share (₹) — blank = equal split, 0 = whole amount is theirs</label><input id="custom" type="number" inputmode="decimal" value="${esc(form.custom)}" placeholder="Equal split">
       <div class="prev" id="prev"></div>`;
   }
   return bkWarn() + seg + `<div class="card"><h3>${form.id ? "Edit expense" : "New expense"}</h3>
